@@ -1,0 +1,124 @@
+# Mi Quiniela — Documento maestro del proyecto
+
+> Última actualización: 17 de noviembre de 2026
+> Mantener este documento al día cada vez que se tome una decisión o se termine una fase.
+
+---
+
+## 1. Qué es y a dónde va
+
+**Mi Quiniela en directo** es una app web para seguir La Quiniela: aciertos al momento, probabilidades de premio con cuotas reales, marcadores en directo e historial de jornadas.
+
+- **Fase actual:** uso personal (Manuel).
+- **Objetivo final:** app móvil pública que pueda usar cualquier quinielista.
+
+---
+
+## 2. Dónde vive todo
+
+| Pieza | Dónde | Para qué |
+|---|---|---|
+| Código local | `Escritorio/Mi_Quiniela` (VS Code) | Aquí se edita |
+| Repositorio | https://github.com/Mapenvil/quiniela--app (público, rama `main`) | Copia segura + historial de cambios |
+| Web publicada | https://mapenvil.github.io/quiniela--app/ (GitHub Pages, desde `main` / root) | Uso de la app, instalable en móvil y PC |
+| Perfil GitHub | https://github.com/Mapenvil (repo `Mapenvil` = README de perfil) | Presentación |
+
+**Flujo de trabajo:** editar en VS Code → *Commit* → *Sync Changes* (push) → la web se actualiza sola en 1–2 min.
+Si el navegador muestra una versión vieja: `Ctrl+F5` o añadir `?v=N` a la URL. GitHub Pages cachea ~10 min.
+
+**Versión antigua:** la de claude.ai (`claude.ai/artifact/...`) está abandonada. Solo se usa la de GitHub Pages.
+
+---
+
+## 3. Estructura del código
+
+```
+Mi_Quiniela/
+├── index.html        ← toda la app (HTML + CSS + JS en un solo archivo, sin dependencias)
+├── README.md
+└── docs/
+    └── PROYECTO.md   ← este documento
+```
+
+- **Datos:** se guardan en el `localStorage` del navegador (clave `quiniela-casera-v3`). Cada navegador o dispositivo tiene sus propios datos.
+- **Copia de seguridad:** botones *Copiar datos* / *Importar* (JSON). Importar **sustituye** todo.
+- **Precio apuesta:** 0,75 €.
+
+---
+
+## 4. Funciones que ya tiene
+
+**Jornada en curso**
+- 14 partidos + Pleno al 15, con equipos, horario, signos propios (simples, dobles y triples) y estado (Pendiente / En juego / Final).
+- Marcador con botones +/− y minuto. El signo se calcula del marcador.
+- Partidos en juego resaltados en rojo con punto parpadeante y franja «En juego ahora» arriba.
+- Resumen: aciertos actuales, seguros, máximo posible, esperado.
+- Probabilidad de 10, 11, 12, 13, 14 y pleno (cálculo exacto por programación dinámica).
+- «Qué te tiene que salir»: partidos pendientes ordenados por dificultad.
+- Columnas premiadas si la jornada acabara ya y en el mejor caso, y coste de las apuestas.
+- Probabilidades: cuotas o % por partido (se normalizan), o *modo historial* (tu % real de acierto en fijos y dobles).
+- «La gente apostó»: % de LAE por partido.
+- Modo Editar / Directo. Tema oscuro.
+
+**Historial**
+- Estadísticas: jornadas, media, mejor, % de 10+, acierto en fijos y dobles, distribución de aciertos.
+- Cada jornada se despliega: partido a partido con marcador, tus signos (azul), lo que salió (recuadro), ✅/❌, pleno y columnas premiadas.
+
+**Jornadas registradas**
+| Jornada | Fecha | Aciertos | Premio | Gasto |
+|---|---|---|---|---|
+| J18 | 1 nov 2026 | 11 | 2,94 € (1 col. de 11) | 18 € |
+| J20 | 8 nov 2026 | 7 | 0 € | 18 € |
+
+---
+
+## 5. Arquitectura objetivo (decidida, pendiente de montar)
+
+```
+API-Football ──► Supabase (BD + servidor) ──► App (web ahora, móvil después)
+                 · proceso programado consulta       · se actualiza sola en tiempo real
+                   la API y guarda marcadores        · cuentas de usuario
+                 · tablas: jornadas, partidos,       · datos sincronizados móvil/PC
+                   quinielas, premios
+```
+
+**Principio clave:** la app nunca llama a la API de fútbol. Un único proceso en el servidor consulta y guarda, y Supabase Realtime avisa a todas las apps. La clave de la API queda oculta y el consumo no depende del número de usuarios.
+
+| Pieza | Elección | Coste | Notas |
+|---|---|---|---|
+| Base de datos / usuarios / tiempo real | **Supabase** (PostgreSQL) | Gratis → Pro 25 $/mes al lanzar | El gratis se pausa tras 7 días sin actividad. 500 MB, 50k usuarios/mes |
+| Resultados en directo | **API-Football** (api-sports.io) | Gratis 100 consultas/día → desde 19 $/mes | Cubre Primera, Segunda y Liga F. Revisar licencia para uso comercial |
+| Partidos de cada jornada y % LAE | Tarea programada semanal de Claude (inicio) | — | Para la versión pública hará falta una fuente estable |
+| Hosting | GitHub Pages (ahora) | Gratis | Se decide al final |
+
+Descartado: Flashscore (no tiene API pública y el scraping incumple sus condiciones) y football-data.org (el plan gratis no incluye Segunda ni Liga F y no da directo).
+
+---
+
+## 6. Hoja de ruta
+
+- [x] **Fase 0 — App casera:** seguimiento, probabilidades, directo manual, historial desplegable, tema oscuro
+- [x] **Fase 0.5 — Infraestructura:** Git + GitHub + GitHub Pages
+- [ ] **Fase 1 — Base de datos y usuarios:** tablas en Supabase, login, quinielas guardadas en la nube, migrar historial
+- [ ] **Fase 2 — Directo automático:** proceso que consulta API-Football y la app actualizándose sola
+- [ ] **Fase 3 — Jornada automática:** cada semana se cargan partidos, horarios, probabilidades y % LAE, y se cierran resultados
+- [ ] **Fase 4 — Mejoras de usuario:** balance gastado/ganado, dónde fallas, comparar contra el favorito, signos sobreapostados, optimizador por presupuesto, pegar el resguardo
+- [ ] **Fase 5 — Lanzamiento:** dominio propio, app móvil en tiendas, planes de pago, revisión legal de datos
+
+---
+
+## 7. Pendiente por parte de Manuel
+
+1. **Supabase:** crear cuenta y proyecto `quiniela` (región Europa). Pasar *Project URL* y *anon key*.
+2. **API-Football:** crear cuenta gratuita. La clave **no** se comparte en el chat: se guardará como secreto en Supabase.
+3. **GitHub ↔ Claude:** conectar en claude.ai → Personalizar → Conectores → GitHub, dando acceso solo a `quiniela--app`.
+
+---
+
+## 8. Decisiones y notas
+
+- 2026-11-01: app de un solo archivo HTML, sin frameworks, para empezar rápido.
+- 2026-11-01: repo público (necesario para GitHub Pages gratis). En el código no hay datos personales.
+- 2026-11-01: proyecto personal en cuenta GitHub personal, no en cuentas de empresa.
+- 2026-11-12: Supabase como base de datos y API-Football para directo.
+- 2026-11-17: el contexto del proyecto se mantiene en este documento y en un proyecto de Claude «Mi Quiniela».
