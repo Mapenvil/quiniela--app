@@ -9,7 +9,7 @@
 
 **Mi Quiniela en directo** es una app web para seguir La Quiniela: aciertos al momento, probabilidades de premio con cuotas reales, marcadores en directo e historial de jornadas.
 
-- **Fase actual:** uso personal (Manuel).
+- **Fase actual:** uso personal (Manuel), con cuenta propia y datos en la nube.
 - **Objetivo final:** app móvil pública que pueda usar cualquier quinielista.
 
 ---
@@ -21,12 +21,16 @@
 | Código local | `Escritorio/Mi_Quiniela` (VS Code) | Aquí se edita |
 | Repositorio | https://github.com/Mapenvil/quiniela--app (público, rama `main`) | Copia segura + historial de cambios |
 | Web publicada | https://mapenvil.github.io/quiniela--app/ (GitHub Pages, desde `main` / root) | Uso de la app, instalable en móvil y PC |
+| Base de datos | Supabase, proyecto `Quiniela` (organización Mapenvil, plan Free, región Frankfurt) | Cuentas, jornadas, quinielas e historial |
 | Perfil GitHub | https://github.com/Mapenvil (repo `Mapenvil` = README de perfil) | Presentación |
 
-**Flujo de trabajo:** editar en VS Code → *Commit* → *Sync Changes* (push) → la web se actualiza sola en 1–2 min.
+**Flujo de trabajo:** editar → *Commit* → *Sync Changes* (push) → la web se actualiza sola en 1–2 min.
 Si el navegador muestra una versión vieja: `Ctrl+F5` o añadir `?v=N` a la URL. GitHub Pages cachea ~10 min.
+Claude tiene GitHub conectado con permiso de escritura solo sobre `quiniela--app`, así que también puede subir cambios.
 
 **Versión antigua:** la de claude.ai (`claude.ai/artifact/...`) está abandonada. Solo se usa la de GitHub Pages.
+
+**Supabase:** la *Project URL* y la clave *publishable* están en `index.html` (son públicas por diseño; la seguridad la dan las políticas RLS). La clave *secret*, la contraseña de la base de datos y la clave de API-Football **nunca** se comparten ni se suben al repo.
 
 ---
 
@@ -34,14 +38,17 @@ Si el navegador muestra una versión vieja: `Ctrl+F5` o añadir `?v=N` a la URL.
 
 ```
 Mi_Quiniela/
-├── index.html        ← toda la app (HTML + CSS + JS en un solo archivo, sin dependencias)
+├── index.html        ← toda la app (HTML + CSS + JS en un solo archivo)
 ├── README.md
-└── docs/
-    └── PROYECTO.md   ← este documento
+├── docs/
+│   └── PROYECTO.md   ← este documento
+└── supabase/
+    └── schema.sql    ← tablas y políticas de seguridad
 ```
 
-- **Datos:** se guardan en el `localStorage` del navegador (clave `quiniela-casera-v3`). Cada navegador o dispositivo tiene sus propios datos.
-- **Copia de seguridad:** botones *Copiar datos* / *Importar* (JSON). Importar **sustituye** todo.
+- **Dependencias:** solo `supabase-js` v2, cargado por CDN (jsdelivr).
+- **Sin sesión:** los datos se guardan en el `localStorage` del navegador (clave `quiniela-casera-v3`), como siempre. Copia de seguridad con *Copiar datos* / *Importar* (JSON); importar **sustituye** todo.
+- **Con sesión:** el historial se lee de Supabase y «Cerrar jornada y guardar» escribe en la nube. La jornada en curso (la que se está rellenando) sigue en el navegador.
 - **Precio apuesta:** 0,75 €.
 
 ---
@@ -60,16 +67,20 @@ Mi_Quiniela/
 - «La gente apostó»: % de LAE por partido.
 - Modo Editar / Directo. Tema oscuro.
 
+**Cuenta**
+- Barra «☁️ Sin sesión · Entrar» arriba. Login y registro con email y contraseña (Supabase Auth). Confirmación por correo.
+
 **Historial**
 - Estadísticas: jornadas, media, mejor, % de 10+, acierto en fijos y dobles, distribución de aciertos.
-- Cada jornada se despliega: partido a partido con marcador, tus signos (azul), lo que salió (recuadro), ✅/❌, pleno y columnas premiadas.
+- Cada jornada se despliega: partido a partido con marcador, tus signos (azul), lo que salió (recuadro), ✅/❌, pleno, columnas premiadas y premio cobrado.
+- Con sesión se carga de Supabase; «Borrar» elimina tu quiniela de la nube.
 
-**Jornadas registradas** (aciertos = mejor columna)
+**Jornadas registradas** (aciertos = mejor columna; todas están ya en Supabase)
 | Jornada | Fecha | Aciertos | Premio | Gasto |
 |---|---|---|---|---|
 | J18 | 1 nov 2026 | 11 | 2,94 € (1 col. de 11) | 18 € |
 | J20 | 8 nov 2026 | 7 | 0 € | 18 € |
-| J23 | 22 nov 2026 | 10 (3 columnas) | 0 € (a confirmar: la captura no muestra la línea de 10 aciertos) | 9 € |
+| J23 | 22 nov 2026 | 10 (3 columnas) | 0 € (a confirmar: falta la línea de 10 aciertos del escrutinio) | 9 € |
 | J24 | 29 nov 2026 | 10 (1 columna) | 1,85 € | 9 € |
 | J25 | 6 dic 2026 | 7 | 0 € | 9 € |
 | J26 | 13 dic 2026 | 9 | 0 € | 9 € |
@@ -77,24 +88,34 @@ Mi_Quiniela/
 **Balance acumulado:** gastado 72 € · ganado 4,79 € · saldo −67,21 €.
 
 **Notas del historial**
-- La jornada del 15 nov (J22) no está registrada: no se jugó o no hay resguardo. Se deja así.
+- J22 (15 nov) no está registrada: no hay resguardo. Se deja así.
 - Desde J23 las quinielas son de 12 apuestas (1 triple + 2 dobles) y 9 €, con pleno al 15.
-- Los números de J24–J26 se deducen por orden a partir de J23 (confirmada en el escrutinio).
-- Los datos de cada jornada (signos, resultados, escrutinio) están en los resguardos y capturas de Manuel; pendientes de cargar en la app/Supabase.
+- Faltan los escrutinios de J18 y J20, y los marcadores de algunos partidos (J20 10-14, J24 1-3, J25 1-4, J26 1-9): solo se conoce el signo.
 
 ---
 
-## 5. Arquitectura objetivo (decidida, pendiente de montar)
+## 5. Arquitectura
 
 ```
 API-Football ──► Supabase (BD + servidor) ──► App (web ahora, móvil después)
-                 · proceso programado consulta       · se actualiza sola en tiempo real
-                   la API y guarda marcadores        · cuentas de usuario
-                 · tablas: jornadas, partidos,       · datos sincronizados móvil/PC
-                   quinielas, premios
+ (pendiente)     · proceso programado consulta       · se actualiza sola en tiempo real
+                   la API y guarda marcadores        · cuentas de usuario  ✅
+                 · tablas: jornadas, partidos,       · datos sincronizados móvil/PC  ✅ (historial)
+                   quinielas, premios  ✅
 ```
 
 **Principio clave:** la app nunca llama a la API de fútbol. Un único proceso en el servidor consulta y guarda, y Supabase Realtime avisa a todas las apps. La clave de la API queda oculta y el consumo no depende del número de usuarios.
+
+**Tablas (Supabase, esquema `public`):**
+| Tabla | Contenido | Quién lee / escribe |
+|---|---|---|
+| `jornadas` | número, fecha, estado, recaudación, bote | lectura pública; escribe solo la cuenta del dueño (provisional) |
+| `partidos` | 14 partidos + pleno (posición 15): equipos, goles, signo, cuotas, % LAE | ídem |
+| `escrutinio` | acertantes y euros por categoría (10 a 15 aciertos) | lectura pública; carga manual por SQL |
+| `quinielas` | de cada usuario: jornada, apuestas, coste, pleno jugado, pleno acertado, premio | solo su dueño (RLS) |
+| `quiniela_signos` | signos jugados en cada partido (1 a 3) | solo su dueño (RLS) |
+
+**Seguridad:** RLS activado en todas las tablas. Los datos oficiales son de lectura pública. Las quinielas solo las ve y modifica su dueño. La escritura de jornadas/partidos desde la app está limitada a la cuenta del dueño mientras no exista el proceso automático (Fases 2 y 3); entonces esa política se retira y escribirá solo el servidor.
 
 | Pieza | Elección | Coste | Notas |
 |---|---|---|---|
@@ -111,7 +132,14 @@ Descartado: Flashscore (no tiene API pública y el scraping incumple sus condici
 
 - [x] **Fase 0 — App casera:** seguimiento, probabilidades, directo manual, historial desplegable, tema oscuro
 - [x] **Fase 0.5 — Infraestructura:** Git + GitHub + GitHub Pages
-- [ ] **Fase 1 — Base de datos y usuarios:** tablas en Supabase, login, quinielas guardadas en la nube, migrar historial
+- [ ] **Fase 1 — Base de datos y usuarios** (casi):
+  - [x] Proyecto Supabase y tablas con seguridad
+  - [x] Login con email y contraseña
+  - [x] Historial migrado a la nube (J18, J20, J23–J26) y guardado de jornadas nuevas
+  - [ ] Editar el premio cobrado de una jornada desde la app
+  - [ ] Jornada en curso guardada también en la nube (hoy sigue en el navegador)
+  - [ ] Cerrar el registro de nuevos usuarios mientras la app sea personal
+- [ ] **Fase 1.5 — Rediseño visual (look and feel):** con el plugin frontend-design, antes de abrir la app al público
 - [ ] **Fase 2 — Directo automático:** proceso que consulta API-Football y la app actualizándose sola
 - [ ] **Fase 3 — Jornada automática:** cada semana se cargan partidos, horarios, probabilidades y % LAE, y se cierran resultados
 - [ ] **Fase 4 — Mejoras de usuario:** balance gastado/ganado, dónde fallas, comparar contra el favorito, signos sobreapostados, optimizador por presupuesto, pegar el resguardo
@@ -121,9 +149,10 @@ Descartado: Flashscore (no tiene API pública y el scraping incumple sus condici
 
 ## 7. Pendiente por parte de Manuel
 
-1. **Supabase:** crear cuenta y proyecto `quiniela` (región Europa). Pasar *Project URL* y *anon key*.
+1. **Desactivar el registro público** en Supabase (Authentication → Sign In / Providers → *Allow new users to sign up*) mientras la app sea personal.
 2. **API-Football:** crear cuenta gratuita. La clave **no** se comparte en el chat: se guardará como secreto en Supabase.
-3. **GitHub ↔ Claude:** conectar en claude.ai → Personalizar → Conectores → GitHub, dando acceso solo a `quiniela--app`.
+3. **Estilo del rediseño:** decidir el look and feel (oscuro tipo app de deporte en directo, limpio y minimalista, o una app de referencia).
+4. Opcional: confirmar el premio de J23 en el escrutinio (línea de 10 aciertos).
 
 ---
 
@@ -135,3 +164,6 @@ Descartado: Flashscore (no tiene API pública y el scraping incumple sus condici
 - 2026-11-12: Supabase como base de datos y API-Football para directo.
 - 2026-11-17: el contexto del proyecto se mantiene en este documento y en un proyecto de Claude «Mi Quiniela».
 - 2026-12-15: historial puesto al día hasta J26 con los resguardos y escrutinios de Manuel. J22 (15 nov) se deja sin registrar.
+- 2026-12-15: Supabase montado (región Frankfurt, plan Free): tablas, RLS, login con email y contraseña, historial leído y guardado en la nube. Datos oficiales de jornada compartidos y de solo lectura; quinielas privadas por usuario.
+- 2026-12-15: el diseño nuevo se deja para después del login y la nube. Los archivos SQL con datos personales (quinielas, email) no se suben al repo público; solo `supabase/schema.sql`.
+- 2026-12-15: GitHub conectado a Claude (app de Claude instalada solo en `quiniela--app`).
