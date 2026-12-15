@@ -1,6 +1,6 @@
 # Mi Quiniela — Documento maestro del proyecto
 
-> Última actualización: 17 de noviembre de 2026
+> Última actualización: 15 de diciembre de 2026
 > Mantener este documento al día cada vez que se tome una decisión o se termine una fase.
 
 ---
@@ -64,11 +64,23 @@ Mi_Quiniela/
 - Estadísticas: jornadas, media, mejor, % de 10+, acierto en fijos y dobles, distribución de aciertos.
 - Cada jornada se despliega: partido a partido con marcador, tus signos (azul), lo que salió (recuadro), ✅/❌, pleno y columnas premiadas.
 
-**Jornadas registradas**
+**Jornadas registradas** (aciertos = mejor columna)
 | Jornada | Fecha | Aciertos | Premio | Gasto |
 |---|---|---|---|---|
 | J18 | 1 nov 2026 | 11 | 2,94 € (1 col. de 11) | 18 € |
 | J20 | 8 nov 2026 | 7 | 0 € | 18 € |
+| J23 | 22 nov 2026 | 10 (3 columnas) | 0 € (a confirmar: la captura no muestra la línea de 10 aciertos) | 9 € |
+| J24 | 29 nov 2026 | 10 (1 columna) | 1,85 € | 9 € |
+| J25 | 6 dic 2026 | 7 | 0 € | 9 € |
+| J26 | 13 dic 2026 | 9 | 0 € | 9 € |
+
+**Balance acumulado:** gastado 72 € · ganado 4,79 € · saldo −67,21 €.
+
+**Notas del historial**
+- La jornada del 15 nov (J22) no está registrada: no se jugó o no hay resguardo. Se deja así.
+- Desde J23 las quinielas son de 12 apuestas (1 triple + 2 dobles) y 9 €, con pleno al 15.
+- Los números de J24–J26 se deducen por orden a partir de J23 (confirmada en el escrutinio).
+- Los datos de cada jornada (signos, resultados, escrutinio) están en los resguardos y capturas de Manuel; pendientes de cargar en la app/Supabase.
 
 ---
 
@@ -122,3 +134,4 @@ Descartado: Flashscore (no tiene API pública y el scraping incumple sus condici
 - 2026-11-01: proyecto personal en cuenta GitHub personal, no en cuentas de empresa.
 - 2026-11-12: Supabase como base de datos y API-Football para directo.
 - 2026-11-17: el contexto del proyecto se mantiene en este documento y en un proyecto de Claude «Mi Quiniela».
+- 2026-12-15: historial puesto al día hasta J26 con los resguardos y escrutinios de Manuel. J22 (15 nov) se deja sin registrar.
