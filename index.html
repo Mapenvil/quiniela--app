@@ -204,6 +204,7 @@ const PRE=(()=>{const M=(l,v,h,sel,st,res,pr,lae,g)=>({l,v,h,sel:[0,1,2].map(k=>
   M('Tenerife (F)','Athletic (F)','Lun 20:00',[1],'p',null,['36','28','36'],[32,28,40])],
  pleno:{l:'Athletic Club',v:'Real Sociedad',h:'Dom 21:00',pick:'1-2',st:'p',pr:7}}})();
 let S={cur:PRE,hist:[],mode:'odds',edit:false};
+let CH=null;const HIST=()=>CH||S.hist;
 try{const r=localStorage.getItem(LS);if(r){const o=JSON.parse(r);if(o&&o.cur)S=Object.assign(S,o)}}catch(e){}
 (function migrate(){try{S.cur.matches.forEach((m,i)=>{if(!('gl' in m)){m.gl=null;m.gv=null;m.min=''}
   const q=PRE.matches[i];if(m.gl==null&&q&&q.gl!=null&&m.l===q.l&&m.st==='f'){m.gl=q.gl;m.gv=q.gv;m.res=q.res}})}catch(e){}})();
@@ -223,7 +224,7 @@ function baseProbs(m){
 }
 function histRates(){
   let h1=0,n1=0,h2=0,n2=0;
-  for(const j of S.hist)for(const m of j.matches){
+  for(const j of HIST())for(const m of j.matches){
     if(m.res==null)continue;const k=m.sel.filter(Boolean).length;
     if(k===1){n1++;if(m.sel[m.res])h1++}
     if(k===2){n2++;if(m.sel[m.res])h2++}
@@ -378,7 +379,7 @@ function renderSum(){
     html+=`<div class="mut" style="margin-top:6px">Columnas premiadas si acabara ya: ${line(cn)} · en el mejor caso: ${line(cb)}</div>`;
   }
   // history line
-  const H=S.hist.filter(j=>j.nres>=14);
+  const H=HIST().filter(j=>j.nres>=14);
   if(H.length)html+=`<div class="mut" style="margin-top:6px">Tu historial: llegas a 10+ en el ${fmtP(H.filter(j=>j.hits>=10).length/H.length)} de tus ${H.length} jornadas.</div>`;
   html+=`<div class="mut" style="margin-top:4px">${bets?`${bets.toLocaleString('es-ES')} apuesta${bets>1?'s':''} · ${(bets*PRICE).toLocaleString('es-ES',{style:'currency',currency:'EUR'})}`:'Marca tu signo en los 14 partidos'}</div>`;
   $('sum').innerHTML=html;
@@ -393,7 +394,7 @@ function histDetail(j){
   const sels=ms.map(m=>m.sel.filter(Boolean).length), bets=sels.every(x=>x>0)?sels.reduce((a,b)=>a*b,1):0;
   const cols=colsByHits(ms.map(m=>m.res!=null&&m.sel[m.res]),sels);
   const prem=[14,13,12,11,10].filter(k=>cols[k]).map(k=>`${cols[k]}×${k}`).join(', ');
-  let h=`<div class="hsum"><span>Aciertos <b>${j.hits}/${j.nres}</b></span>${bets?`<span>Apuestas <b>${bets}</b> · ${(bets*PRICE).toLocaleString('es-ES',{style:'currency',currency:'EUR'})}</span>`:''}<span>Columnas premiadas <b>${prem||'ninguna'}</b></span></div>`;
+  let h=`<div class="hsum"><span>Aciertos <b>${j.hits}/${j.nres}</b></span>${bets?`<span>Apuestas <b>${bets}</b> · ${(bets*PRICE).toLocaleString('es-ES',{style:'currency',currency:'EUR'})}</span>`:''}<span>Columnas premiadas <b>${prem||'ninguna'}</b></span>${j.premio!=null?`<span>Premio <b>${(+j.premio).toLocaleString('es-ES',{style:'currency',currency:'EUR'})}</b></span>`:''}</div>`;
   h+=ms.map((m,i)=>{
     const ok=m.res!=null&&m.sel[m.res], has=m.gl!=null&&m.gv!=null;
     const tm=(m.l||m.v)?`${esc(m.l||'?')}${has?`<span class="gs">${m.gl}-${m.gv}</span>`:' – '}${esc(m.v||'?')}`:`Partido ${i+1}`;
@@ -409,7 +410,7 @@ function histDetail(j){
   return h;
 }
 function renderHist(){
-  const H=S.hist, HR=histRates();
+  const H=HIST(), HR=histRates();
   if(!H.length){$('stats').innerHTML='<div class="mut">Aún no hay jornadas guardadas. Al acabar cada jornada pulsa «Cerrar jornada y guardar» y aquí irán saliendo tus estadísticas.</div>';$('histList').classList.add('hide');}
   else{
     $('histList').classList.remove('hide');
@@ -482,9 +483,15 @@ $('bNew').onclick=()=>{
   if(!newArm){newArm=true;$('bNew').textContent='¿Borrar la jornada actual?';setTimeout(()=>{newArm=false;$('bNew').textContent='🗑️ Nueva jornada'},3000);return}
   newArm=false;$('bNew').textContent='🗑️ Nueva jornada';S.cur=blank();renderMatches();all();
 };
-$('bSave').onclick=()=>{
-  const ms=S.cur.matches,withRes=ms.filter(m=>m.res!=null);
-  if(!withRes.length){$('bSave').textContent='Marca algún resultado primero';setTimeout(()=>$('bSave').textContent='💾 Cerrar jornada y guardar',2500);return}
+$('bSave').onclick=async()=>{
+  const ms=S.cur.matches,withRes=ms.filter(m=>m.res!=null),btn=$('bSave'),lbl='💾 Cerrar jornada y guardar';
+  if(!withRes.length){btn.textContent='Marca algún resultado primero';setTimeout(()=>btn.textContent=lbl,2500);return}
+  if(USER&&sb){
+    btn.disabled=true;btn.textContent='Guardando en la nube…';
+    try{await saveCloud();S.cur=blank();renderMatches();all();await loadCloud();$('stats').scrollIntoView({behavior:'smooth'});btn.textContent=lbl}
+    catch(e){btn.textContent=(e&&e.message)||'No se pudo guardar';setTimeout(()=>btn.textContent=lbl,4000)}
+    btn.disabled=false;return;
+  }
   S.hist.push({name:S.cur.name||`Jornada ${S.hist.length+1}`,date:new Date().toISOString().slice(0,10),hits:withRes.filter(isHit).length,nres:withRes.length,
     matches:ms.map(m=>({sel:m.sel.slice(),res:m.res,gl:m.gl,gv:m.gv,l:m.l,v:m.v})),pleno:{st:S.cur.pleno.st,l:S.cur.pleno.l,v:S.cur.pleno.v,pick:S.cur.pleno.pick||''}});
   // keep team names off, reset jornada
@@ -496,7 +503,9 @@ $('histList').addEventListener('click',e=>{
   if(!b){const t=e.target.closest('[data-open]');if(!t)return;const k=+t.dataset.open;openHist.has(k)?openHist.delete(k):openHist.add(k);renderHist();return}
   const ix=+b.dataset.del;
   if(pendingDel!==ix){pendingDel=ix;renderHist();setTimeout(()=>{if(pendingDel===ix){pendingDel=null;renderHist()}},3000);return}
-  S.hist.splice(ix,1);pendingDel=null;openHist.clear();all();
+  const dj=HIST()[ix];pendingDel=null;openHist.clear();
+  if(CH&&dj&&dj.id){sb.from('quinielas').delete().eq('id',dj.id).then(async r=>{if(r.error)alert('No se pudo borrar: '+r.error.message);await loadCloud()});return}
+  S.hist.splice(ix,1);all();
 });
 $('bExp').onclick=async()=>{
   const txt=JSON.stringify(S);$('io').value=txt;
@@ -507,6 +516,53 @@ $('bImp').onclick=()=>{
   catch(e){$('ioMsg').textContent='Ese texto no es válido'}
 };
 
+// ---------- Historial en la nube ----------
+const fmtFecha=f=>new Date(f+'T12:00:00').toLocaleDateString('es-ES',{day:'numeric',month:'short',year:'numeric'}).replace(/\./g,'');
+const gM=g=>g>=3?'M':String(g);
+function plenoSt(pick,ac,gl,gv){
+  if(ac===true)return'h'; if(ac===false)return'm';
+  if(gl==null||gv==null||!pick)return'p';
+  const [a,b]=String(pick).toUpperCase().split('-');return a===gM(gl)&&b===gM(gv)?'h':'m';
+}
+async function loadCloud(){
+  if(!sb||!USER){CH=null;renderHist();return}
+  try{
+    const qr=await sb.from('quinielas').select('id,jornada_id,pleno_pick,pleno_acierto,apuestas,premio,jornadas(numero,fecha),quiniela_signos(posicion,signos)');
+    if(qr.error)throw qr.error;
+    const ids=[...new Set(qr.data.map(q=>q.jornada_id))];
+    const pr=ids.length?await sb.from('partidos').select('jornada_id,posicion,local,visitante,goles_local,goles_visitante,signo').in('jornada_id',ids).limit(5000):{data:[]};
+    if(pr.error)throw pr.error;
+    const by={};pr.data.forEach(p=>{(by[p.jornada_id]=by[p.jornada_id]||{})[p.posicion]=p});
+    CH=qr.data.map(q=>{
+      const P=by[q.jornada_id]||{},sg={};q.quiniela_signos.forEach(x=>sg[x.posicion]=x.signos);
+      const matches=Array.from({length:14},(_,i)=>{const p=P[i+1],g=sg[i+1]||[];
+        return{sel:['1','X','2'].map(k=>g.includes(k)),res:p&&p.signo?['1','X','2'].indexOf(p.signo):null,gl:p?p.goles_local:null,gv:p?p.goles_visitante:null,l:p?p.local:'',v:p?p.visitante:''}});
+      const p15=P[15]||{};
+      return{id:q.id,num:q.jornadas.numero,name:`J${q.jornadas.numero} · ${fmtFecha(q.jornadas.fecha)}`,date:q.jornadas.fecha,
+        hits:matches.filter(isHit).length,nres:matches.filter(m=>m.res!=null).length,matches,premio:+q.premio,
+        pleno:{st:plenoSt(q.pleno_pick,q.pleno_acierto,p15.goles_local,p15.goles_visitante),l:p15.local||'',v:p15.visitante||'',pick:q.pleno_pick||'',
+          res:p15.goles_local!=null?`${p15.goles_local}-${p15.goles_visitante}`:''}};
+    }).sort((a,b)=>a.num-b.num);
+  }catch(e){CH=null;console.error(e)}
+  renderHist();
+}
+async function saveCloud(){
+  const ms=S.cur.matches,pl=S.cur.pleno,err=m=>{throw new Error(m)};
+  const sels=ms.map(m=>m.sel.filter(Boolean).length);
+  const miss=sels.findIndex(x=>x===0);if(miss>=0)err(`Faltan signos en el partido ${miss+1}`);
+  const mt=(S.cur.name||'').match(/\d+/),num=mt?+mt[0]:Math.max(0,...(CH||[]).map(j=>j.num))+1;
+  let j=await sb.from('jornadas').select('id').eq('numero',num).maybeSingle();if(j.error)throw j.error;
+  if(!j.data){j=await sb.from('jornadas').insert({numero:num,fecha:new Date().toISOString().slice(0,10),estado:'cerrada'}).select('id').single();if(j.error)throw j.error}
+  const jid=j.data.id;
+  const dup=await sb.from('quinielas').select('id').eq('jornada_id',jid).limit(1);if(dup.error)throw dup.error;
+  if(dup.data.length)err(`Ya tienes guardada la jornada ${num}`);
+  const rows=ms.map((m,i)=>({jornada_id:jid,posicion:i+1,local:m.l||'?',visitante:m.v||'?',estado:m.res!=null?'final':'pendiente',goles_local:m.gl,goles_visitante:m.gv,signo:m.res!=null?'1X2'[m.res]:null}));
+  rows.push({jornada_id:jid,posicion:15,local:pl.l||'?',visitante:pl.v||'?',estado:'final'});
+  const up=await sb.from('partidos').upsert(rows,{onConflict:'jornada_id,posicion'});if(up.error)throw up.error;
+  const q=await sb.from('quinielas').insert({jornada_id:jid,apuestas:sels.reduce((a,b)=>a*b,1),pleno_pick:pl.pick||null,pleno_acierto:pl.st==='h'?true:pl.st==='m'?false:null}).select('id').single();if(q.error)throw q.error;
+  const sg=await sb.from('quiniela_signos').insert(ms.map((m,i)=>({quiniela_id:q.data.id,posicion:i+1,signos:['1','X','2'].filter((_,k)=>m.sel[k])})));
+  if(sg.error){await sb.from('quinielas').delete().eq('id',q.data.id);throw sg.error}
+}
 // ---------- Cuenta (Supabase) ----------
 const SB_URL='https://jzmgotjhxuzidotduzyh.supabase.co',SB_KEY='sb_publishable_v07IPcAPz0EF4W0BSE9eLg_jhCiMRYz';
 let sb=null,USER=null;
@@ -536,8 +592,10 @@ if(sb){
   $('authForm').addEventListener('submit',e=>{e.preventDefault();doAuth(false)});
   $('aUp').onclick=()=>doAuth(true);
   $('aCancel').onclick=closeAuth;
-  sb.auth.onAuthStateChange((_ev,ses)=>{USER=ses?ses.user:null;renderAcc()});
-  sb.auth.getSession().then(({data})=>{USER=data.session?data.session.user:null;renderAcc()});
+  let lastUid=null;
+  const onUser=ses=>{USER=ses?ses.user:null;renderAcc();const u=USER?USER.id:null;if(u!==lastUid){lastUid=u;loadCloud()}};
+  sb.auth.onAuthStateChange((_ev,ses)=>onUser(ses));
+  sb.auth.getSession().then(({data})=>onUser(data.session))
 }
 renderAcc();
 
