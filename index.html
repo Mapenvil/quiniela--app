@@ -90,11 +90,23 @@ textarea{width:100%;min-height:80px;font-size:12px}
 .chip.res{outline:2px solid var(--ink);outline-offset:1px;color:var(--ink)}
 .hsum{display:flex;gap:14px;flex-wrap:wrap;margin:6px 0 4px;font-size:13px;color:var(--mut)}
 .hsum b{color:var(--ink)}
+/* ---- cuenta ---- */
+.accbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:-4px 0 10px;min-height:38px}
+.accbar .btn{padding:6px 12px}
+.ovl{position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:16px;z-index:50}
+.ovl.hide{display:none}
+.modal{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;width:100%;max-width:360px}
+.modal h3{margin:0 0 10px;font-size:17px}
+.modal input{width:100%;margin:4px 0 10px;padding:10px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit}
+.modal .row{gap:8px}
+#aMsg{min-height:18px;margin:2px 0 8px;font-size:13px;color:var(--ko)}
 </style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
 <div class="wrap">
   <h1>⚽ Mi Quiniela en directo</h1>
+  <div class="accbar" id="acc"></div>
 
   <div class="card sum" id="sum"></div>
 
@@ -154,6 +166,21 @@ textarea{width:100%;min-height:80px;font-size:12px}
   </div>
 </div>
 
+<div class="ovl hide" id="authOvl">
+  <form class="modal" id="authForm" autocomplete="on">
+    <h3>Entrar en tu cuenta</h3>
+    <label class="mut" for="aMail">Email</label>
+    <input type="email" id="aMail" autocomplete="email" required>
+    <label class="mut" for="aPass">Contraseña (mínimo 6 caracteres)</label>
+    <input type="password" id="aPass" autocomplete="current-password" required>
+    <div id="aMsg" role="alert"></div>
+    <div class="row">
+      <button type="submit" class="btn pri">Entrar</button>
+      <button type="button" class="btn" id="aUp">Crear cuenta</button>
+      <button type="button" class="btn" id="aCancel">Cancelar</button>
+    </div>
+  </form>
+</div>
 <script>
 const N=14, LS='quiniela-casera-v3', PRICE=0.75, SIG=['1','X','2'];
 const blankMatch=()=>({l:'',v:'',h:'',sel:[false,false,false],st:'p',res:null,gl:null,gv:null,min:'',pr:['','','']});
@@ -479,6 +506,40 @@ $('bImp').onclick=()=>{
   try{const o=JSON.parse($('io').value);if(!o.cur||!Array.isArray(o.hist))throw 0;S=Object.assign({mode:'odds',edit:true},o);renderMatches();all();$('ioMsg').textContent='Importado ✓'}
   catch(e){$('ioMsg').textContent='Ese texto no es válido'}
 };
+
+// ---------- Cuenta (Supabase) ----------
+const SB_URL='https://jzmgotjhxuzidotduzyh.supabase.co',SB_KEY='sb_publishable_v07IPcAPz0EF4W0BSE9eLg_jhCiMRYz';
+let sb=null,USER=null;
+try{if(window.supabase)sb=window.supabase.createClient(SB_URL,SB_KEY)}catch(e){}
+function renderAcc(){
+  $('acc').innerHTML=!sb?'<span class="mut">☁️ Nube no disponible</span>'
+    :USER?`<span class="mut">☁️ ${esc(USER.email||'')}</span><button class="btn" data-acc="out">Salir</button>`
+    :'<span class="mut">☁️ Sin sesión</span><button class="btn pri" data-acc="in">Entrar</button>';
+}
+const authErr=m=>/invalid login/i.test(m)?'Email o contraseña incorrectos':/not confirmed/i.test(m)?'Falta confirmar el email (mira tu correo)':/already registered/i.test(m)?'Ese email ya tiene cuenta':/password/i.test(m)?'La contraseña debe tener al menos 6 caracteres':/rate|too many/i.test(m)?'Demasiados intentos, espera un poco':'No se pudo completar: '+m;
+function openAuth(){$('aMsg').textContent='';$('authOvl').classList.remove('hide');$('aMail').focus()}
+function closeAuth(){$('authOvl').classList.add('hide');$('aPass').value=''}
+async function doAuth(up){
+  const email=$('aMail').value.trim(),password=$('aPass').value,msg=$('aMsg');
+  if(!email||password.length<6){msg.textContent='Escribe tu email y una contraseña de al menos 6 caracteres';return}
+  msg.style.color='var(--mut)';msg.textContent='Un momento…';
+  try{
+    const r=up?await sb.auth.signUp({email,password}):await sb.auth.signInWithPassword({email,password});
+    msg.style.color='var(--ko)';
+    if(r.error){msg.textContent=authErr(r.error.message);return}
+    if(up&&!r.data.session){msg.style.color='var(--ok)';msg.textContent='Cuenta creada. Confirma el email que te hemos enviado y pulsa Entrar.';return}
+    closeAuth();
+  }catch(e){msg.style.color='var(--ko)';msg.textContent='No se pudo conectar. Inténtalo de nuevo.'}
+}
+if(sb){
+  $('acc').addEventListener('click',async e=>{const b=e.target.closest('[data-acc]');if(!b)return;if(b.dataset.acc==='in')openAuth();else await sb.auth.signOut()});
+  $('authForm').addEventListener('submit',e=>{e.preventDefault();doAuth(false)});
+  $('aUp').onclick=()=>doAuth(true);
+  $('aCancel').onclick=closeAuth;
+  sb.auth.onAuthStateChange((_ev,ses)=>{USER=ses?ses.user:null;renderAcc()});
+  sb.auth.getSession().then(({data})=>{USER=data.session?data.session.user:null;renderAcc()});
+}
+renderAcc();
 
 renderMatches();all();
 </script>
