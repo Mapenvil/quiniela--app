@@ -143,7 +143,7 @@ Descartado: Flashscore (no tiene API pública y el scraping incumple sus condici
   - [x] Premio de cada jornada calculado solo con el escrutinio, y balance gastado/ganado/saldo
   - [x] Jornada en curso sincronizada entre dispositivos (tabla `borrador`)
   - [ ] Cerrar el registro de nuevos usuarios mientras la app sea personal
-- [ ] **Fase 1.5 — Rediseño visual (look and feel):** con el plugin frontend-design, antes de abrir la app al público
+- [x] **Fase 1.5 — Rediseño visual (16 dic 2026):** estilo limpio y minimalista, azul y gris con bordes; tema claro/oscuro automático según el móvil; tipografía Geist; el número de aciertos como protagonista y una franja de 14 barras con el estado de cada partido. Funcionalidad intacta.
 - [ ] **Fase 2 — Directo automático:** proceso que consulta API-Football y la app actualizándose sola
 - [ ] **Fase 3 — Jornada automática:** cada semana se cargan partidos, horarios, probabilidades y % LAE, y se cierran resultados
 - [ ] **Fase 4 — Mejoras de usuario:** balance gastado/ganado, dónde fallas, comparar contra el favorito, signos sobreapostados, optimizador por presupuesto, pegar el resguardo
