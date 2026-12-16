@@ -66,7 +66,7 @@ Mi_Quiniela/
 - Columnas premiadas si la jornada acabara ya y en el mejor caso, y coste de las apuestas.
 - Probabilidades: cuotas o % por partido (se normalizan), o *modo historial* (tu % real de acierto en fijos y dobles).
 - «La gente apostó»: % de LAE por partido.
-- Modo Editar / Directo. Tema oscuro.
+- Modo Editar / Directo. Diseño minimalista azul y gris, tema claro u oscuro según el móvil.
 
 **Cuenta**
 - Barra «☁️ Sin sesión · Entrar» arriba. Login y registro con email y contraseña (Supabase Auth). Confirmación por correo.
@@ -136,13 +136,13 @@ Descartado: Flashscore (no tiene API pública y el scraping incumple sus condici
 
 - [x] **Fase 0 — App casera:** seguimiento, probabilidades, directo manual, historial desplegable, tema oscuro
 - [x] **Fase 0.5 — Infraestructura:** Git + GitHub + GitHub Pages
-- [ ] **Fase 1 — Base de datos y usuarios** (casi):
+- [x] **Fase 1 — Base de datos y usuarios:**
   - [x] Proyecto Supabase y tablas con seguridad
   - [x] Login con email y contraseña
   - [x] Historial migrado a la nube (J18, J20, J23–J26) y guardado de jornadas nuevas
   - [x] Premio de cada jornada calculado solo con el escrutinio, y balance gastado/ganado/saldo
   - [x] Jornada en curso sincronizada entre dispositivos (tabla `borrador`)
-  - [ ] Cerrar el registro de nuevos usuarios mientras la app sea personal
+  - [x] Registro de nuevos usuarios cerrado mientras la app sea personal (reabrir en el lanzamiento)
 - [x] **Fase 1.5 — Rediseño visual (16 dic 2026):** estilo limpio y minimalista, azul y gris con bordes; tema claro/oscuro automático según el móvil; tipografía Geist; el número de aciertos como protagonista y una franja de 14 barras con el estado de cada partido. Funcionalidad intacta.
 - [ ] **Fase 2 — Directo automático:** proceso que consulta API-Football y la app actualizándose sola
 - [ ] **Fase 3 — Jornada automática:** cada semana se cargan partidos, horarios, probabilidades y % LAE, y se cierran resultados
@@ -153,11 +153,9 @@ Descartado: Flashscore (no tiene API pública y el scraping incumple sus condici
 
 ## 7. Pendiente por parte de Manuel
 
-1. **Ejecutar `supabase/borrador.sql`** en el SQL Editor de Supabase (una vez) para activar la sincronización de la jornada en curso.
-2. **Desactivar el registro público** en Supabase (Authentication → Sign In / Providers → *Allow new users to sign up*) mientras la app sea personal.
-3. **API-Football:** crear cuenta gratuita. La clave **no** se comparte en el chat: se guardará como secreto en Supabase.
-4. **Estilo del rediseño:** decidir el look and feel (oscuro tipo app de deporte en directo, limpio y minimalista, o una app de referencia).
-5. Opcional: confirmar el premio de J23 en el escrutinio (línea de 10 aciertos).
+1. **API-Football:** crear cuenta gratuita. La clave **no** se comparte en el chat: se guardará como secreto en Supabase.
+2. Opcional: confirmar el premio de J23 en el escrutinio (línea de 10 aciertos).
+3. Opcional: escrutinios de J18 y J20.
 
 ---
 
@@ -174,3 +172,4 @@ Descartado: Flashscore (no tiene API pública y el scraping incumple sus condici
 - 2026-12-15: GitHub conectado a Claude (app de Claude instalada solo en `quiniela--app`).
 - 2026-12-16: el premio no se edita a mano: se calcula con el escrutinio. Hay que cargar el escrutinio de cada jornada (hoy por SQL desde capturas; a futuro automático). Faltan escrutinios de J18 y J20 y las líneas de 10 y 11 aciertos de J23.
 - 2026-12-16: la jornada en curso se guarda como borrador JSON por usuario (no en las tablas oficiales), porque lleva datos propios (cuotas, signos, estados). Gana la edición más reciente.
+- 2026-12-16: rediseño visual (Fase 1.5): azul eléctrico y gris, bordes finos, claro/oscuro automático, número de aciertos grande y franja de 14 barras con el estado de cada partido.
