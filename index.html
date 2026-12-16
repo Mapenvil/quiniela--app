@@ -389,8 +389,9 @@ function updRow(i){
 }
 function updPleno(){
   const pl=S.cur.pleno,c=$('plenoCard');
-  $('plInfo').textContent=[pl.h,pl.pick?'Tu pleno: '+pl.pick:''].filter(Boolean).join(' · ');
-  $('plTeams').textContent=(pl.l||pl.v)?`Pleno: ${pl.l||'?'} – ${pl.v||'?'}`:'Pleno al 15';
+  $('plInfo').textContent=[pl.h,pl.pick?'Tu pleno: '+pl.pick:'',pl.gl!=null?(pl.live?'En juego'+(pl.min?` · ${pl.min}'`:''):'Final'):''].filter(Boolean).join(' · ');
+  const plSc=pl.gl!=null&&pl.gv!=null?` ${pl.gl}-${pl.gv} `:' – ';
+  $('plTeams').textContent=(pl.l||pl.v)?`Pleno: ${pl.l||'?'}${plSc}${pl.v||'?'}`:'Pleno al 15';
   c.classList.remove('hit','miss');
   if(pl.st==='h')c.classList.add('hit'); if(pl.st==='m')c.classList.add('miss');
   $('plBadge').innerHTML=pl.st==='h'?'<span class="badge ok">✓</span>':pl.st==='m'?'<span class="badge ko">✗</span>':'';
@@ -530,7 +531,7 @@ $('matches').addEventListener('input',e=>{
 function setSt(m,v){m.st=v;if(v==='p'){m.res=null;m.gl=null;m.gv=null;m.min=''}else if(m.gl==null&&m.res==null){m.gl=0;m.gv=0;deriveRes(m)}if(v==='f')m.min=''}
 $('matches').addEventListener('change',e=>{const t=e.target;if(t.dataset.f==='st'){const m=S.cur.matches[+t.dataset.i];setSt(m,t.value);updRow(+t.dataset.i);refresh()}});
 $('jname').addEventListener('input',e=>{S.cur.name=e.target.value;save()});
-[['plL','l'],['plV','v'],['plH','h'],['plPick','pick']].forEach(([id,f])=>$(id).addEventListener('input',e=>{S.cur.pleno[f]=e.target.value;updPleno();save()}));
+[['plL','l'],['plV','v'],['plH','h'],['plPick','pick']].forEach(([id,f])=>$(id).addEventListener('input',e=>{S.cur.pleno[f]=e.target.value;if(f==='l'||f==='v'){delete S.cur.pleno.fx;delete S.cur.pleno.fxu}updPleno();save()}));
 $('plSt').addEventListener('change',e=>{S.cur.pleno.st=e.target.value;updPleno();refresh()});
 $('plPr').addEventListener('input',e=>{S.cur.pleno.pr=e.target.value;refresh()});
 document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>{S.mode=b.dataset.mode;renderModes();refresh()}));
@@ -701,9 +702,20 @@ function applyDirecto(){
     if((r.estado==='l'||r.estado==='f')&&r.goles_local!=null&&r.goles_visitante!=null){
       m.st=r.estado;m.gl=r.goles_local;m.gv=r.goles_visitante;m.min=r.estado==='l'&&r.minuto?String(r.minuto):'';deriveRes(m)}
     m.fxu=r.actualizado;ch=true});
+  const pl=S.cur.pleno;let plTxt='';
+  if(pl.l&&pl.v){
+    const r=(pl.fx&&DIR.find(x=>x.id===pl.fx))||DIR.find(x=>sameTeam(pl.l,x.local)&&sameTeam(pl.v,x.visitante));
+    if(r){pl.fx=r.id;plTxt=' y el pleno';
+      if(pl.fxu!==r.actualizado){
+        if((r.estado==='l'||r.estado==='f')&&r.goles_local!=null&&r.goles_visitante!=null){
+          pl.gl=r.goles_local;pl.gv=r.goles_visitante;pl.live=r.estado==='l';pl.min=pl.live&&r.minuto?String(r.minuto):'';
+          if(r.estado==='f'){const cap=g=>g>=3?'M':String(g),q=/^([0-2M])-([0-2M])$/.exec(String(pl.pick||'').toUpperCase().replace(/\s/g,'').replace('+','M'));
+            if(q)pl.st=(cap(pl.gl)===q[1]&&cap(pl.gv)===q[2])?'h':'m'}}
+        pl.fxu=r.actualizado;ch=true}
+    }else plTxt=' (pleno sin enlazar, sigue manual)'}
   const hh=last?new Date(last).toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'}):'';
-  dirInfo(`⚡ Directo automático: ${ok} de 14 partidos enlazados${hh?` · última actualización ${hh}`:''}.${miss.length?` Sin enlazar (siguen manuales): ${miss.join(', ')}.`:''}`);
-  if(ch){S.cur.matches.forEach((_,i)=>updRow(i));renderSum();renderHist();save()}
+  dirInfo(`⚡ Directo automático: ${ok} de 14 partidos enlazados${plTxt}${hh?` · última actualización ${hh}`:''}.${miss.length?` Sin enlazar (siguen manuales): ${miss.join(', ')}.`:''}`);
+  if(ch){S.cur.matches.forEach((_,i)=>updRow(i));$('plSt').value=S.cur.pleno.st;updPleno();renderSum();renderHist();save()}
 }
 async function loadDirecto(){
   if(!sb)return;
