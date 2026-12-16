@@ -44,7 +44,9 @@ Mi_Quiniela/
 │   └── PROYECTO.md   ← este documento
 └── supabase/
     ├── schema.sql    ← tablas y políticas de seguridad
-    └── borrador.sql  ← tabla de la jornada en curso sincronizada
+    ├── borrador.sql  ← tabla de la jornada en curso sincronizada
+    ├── directo.sql   ← tabla del directo, control de consumo y temporizador
+    └── functions/directo/index.ts  ← función que consulta API-Football
 ```
 
 - **Dependencias:** solo `supabase-js` v2, cargado por CDN (jsdelivr).
@@ -173,3 +175,4 @@ Descartado: Flashscore (no tiene API pública y el scraping incumple sus condici
 - 2026-12-16: el premio no se edita a mano: se calcula con el escrutinio. Hay que cargar el escrutinio de cada jornada (hoy por SQL desde capturas; a futuro automático). Faltan escrutinios de J18 y J20 y las líneas de 10 y 11 aciertos de J23.
 - 2026-12-16: la jornada en curso se guarda como borrador JSON por usuario (no en las tablas oficiales), porque lleva datos propios (cuotas, signos, estados). Gana la edición más reciente.
 - 2026-12-16: rediseño visual (Fase 1.5): azul eléctrico y gris, bordes finos, claro/oscuro automático, número de aciertos grande y franja de 14 barras con el estado de cada partido.
+- 2026-12-16: directo automático (Fase 2): función `directo` en Supabase + temporizador cada minuto; consulta API-Football solo con partidos en juego (intervalo ~5,5 min y tope 95/día por el plan gratis) y guarda en la tabla `directo`. La app la lee cada 45 s y enlaza por nombre de equipo (los no enlazados siguen manuales). El pleno al 15 sigue manual. Clave en el secreto `APIFOOTBALL_KEY`.

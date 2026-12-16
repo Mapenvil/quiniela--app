@@ -145,6 +145,7 @@ textarea{width:100%;min-height:80px;font-size:12px}
       </div>
     </div>
     <div class="mut" style="margin-top:8px" id="modeHelp"></div>
+    <div class="mut" style="margin-top:6px" id="dirInfo"></div>
     <div class="row" style="margin-top:8px">
       <span class="lbl">Probabilidades de los partidos abiertos:</span>
       <div class="tog">
@@ -520,7 +521,7 @@ $('matches').addEventListener('click',e=>{
 });
 $('matches').addEventListener('input',e=>{
   const t=e.target,i=+t.dataset.i,m=S.cur.matches[i];if(isNaN(i))return;
-  if(t.dataset.f==='l'||t.dataset.f==='v'||t.dataset.f==='h')m[t.dataset.f]=t.value;
+  if(t.dataset.f==='l'||t.dataset.f==='v'||t.dataset.f==='h')m[t.dataset.f]=t.value;if(t.dataset.f==='l'||t.dataset.f==='v'){delete m.fx;delete m.fxu}
   if(t.dataset.pr!=null)m.pr[+t.dataset.pr]=t.value;
   if(t.dataset.f==='st'){setSt(m,t.value)}
   if(t.dataset.f==='min')m.min=t.value;
@@ -643,7 +644,7 @@ async function pullDraft(){
     else setSync('ok');
   }catch(e){console.error(e);setSync('err')}
 }
-document.addEventListener('visibilitychange',()=>{if(document.hidden){if(pushT)pushDraft()}else pullDraft()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){if(pushT)pushDraft()}else{pullDraft();loadDirecto()}});
 // ---------- Cuenta (Supabase) ----------
 const SB_URL='https://jzmgotjhxuzidotduzyh.supabase.co',SB_KEY='sb_publishable_v07IPcAPz0EF4W0BSE9eLg_jhCiMRYz';
 let sb=null,USER=null;
@@ -678,9 +679,43 @@ if(sb){
   sb.auth.onAuthStateChange((_ev,ses)=>onUser(ses));
   sb.auth.getSession().then(({data})=>onUser(data.session))
 }
+// ---------- Directo automático (tabla `directo`, la rellena la función de Supabase) ----------
+const STOPW=new Set(['cf','fc','cd','ud','sd','rcd','rc','ca','sad','club','de','del','la','el','las','los']);
+const ALW={at:'atletico',atl:'atletico',ath:'athletic',dep:'deportivo',r:'real',sp:'sporting',w:'f',women:'f',femenino:'f'};
+const RESERVA=new Set(['b','ii','iii','castilla','juvenil','f']);
+const tk=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,' ').trim().split(' ').filter(Boolean).map(w=>ALW[w]||w).filter(w=>!STOPW.has(w));
+function sameTeam(a,b){a=tk(a);b=tk(b);if(!a.length||!b.length)return false;
+  const[s,l]=a.length<=b.length?[a,b]:[b,a];
+  return s.every(w=>l.includes(w))&&!l.some(w=>!s.includes(w)&&RESERVA.has(w))}
+let DIR=[];
+const dirInfo=t=>{const e=$('dirInfo');if(e)e.innerHTML=t};
+function applyDirecto(){
+  if(!DIR.length){dirInfo('⚡ Directo automático: aún no hay partidos cargados para estos días.');return}
+  let ch=false,ok=0,miss=[],last='';
+  S.cur.matches.forEach((m,i)=>{
+    if(!(m.l&&m.v))return;
+    const r=(m.fx&&DIR.find(x=>x.id===m.fx))||DIR.find(x=>sameTeam(m.l,x.local)&&sameTeam(m.v,x.visitante));
+    if(!r){miss.push(i+1);return}
+    ok++;m.fx=r.id;if(r.actualizado>last)last=r.actualizado;
+    if(m.fxu===r.actualizado)return;
+    if((r.estado==='l'||r.estado==='f')&&r.goles_local!=null&&r.goles_visitante!=null){
+      m.st=r.estado;m.gl=r.goles_local;m.gv=r.goles_visitante;m.min=r.estado==='l'&&r.minuto?String(r.minuto):'';deriveRes(m)}
+    m.fxu=r.actualizado;ch=true});
+  const hh=last?new Date(last).toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'}):'';
+  dirInfo(`⚡ Directo automático: ${ok} de 14 partidos enlazados${hh?` · última actualización ${hh}`:''}.${miss.length?` Sin enlazar (siguen manuales): ${miss.join(', ')}.`:''}`);
+  if(ch){S.cur.matches.forEach((_,i)=>updRow(i));renderSum();renderHist();save()}
+}
+async function loadDirecto(){
+  if(!sb)return;
+  try{const d=Date.now(),r=await sb.from('directo').select('id,inicio,local,visitante,goles_local,goles_visitante,estado,minuto,actualizado')
+      .gte('inicio',new Date(d-864e5).toISOString()).lte('inicio',new Date(d+6*864e5).toISOString()).limit(500);
+    if(r.error)throw r.error;DIR=r.data||[];applyDirecto()}
+  catch(e){dirInfo('⚡ Directo automático no disponible ahora; sigue el modo manual.')}
+}
+setInterval(()=>{if(!document.hidden)loadDirecto()},45000);
 renderAcc();
 
-renderMatches();all();booting=false;
+renderMatches();all();booting=false;loadDirecto();
 </script>
 </body>
 </html>
