@@ -205,11 +205,12 @@ const PRE=(()=>{const M=(l,v,h,sel,st,res,pr,lae,g)=>({l,v,h,sel:[0,1,2].map(k=>
  pleno:{l:'Athletic Club',v:'Real Sociedad',h:'Dom 21:00',pick:'1-2',st:'p',pr:7}}})();
 let S={cur:PRE,hist:[],mode:'odds',edit:false};
 let CH=null;const HIST=()=>CH||S.hist;
+let booting=true,applying=false,pushT=null,SYNC='';
 try{const r=localStorage.getItem(LS);if(r){const o=JSON.parse(r);if(o&&o.cur)S=Object.assign(S,o)}}catch(e){}
 (function migrate(){try{S.cur.matches.forEach((m,i)=>{if(!('gl' in m)){m.gl=null;m.gv=null;m.min=''}
   const q=PRE.matches[i];if(m.gl==null&&q&&q.gl!=null&&m.l===q.l&&m.st==='f'){m.gl=q.gl;m.gv=q.gv;m.res=q.res}})}catch(e){}})();
 function deriveRes(m){if(m.gl!=null&&m.gv!=null)m.res=m.gl>m.gv?0:m.gl===m.gv?1:2}
-function save(){try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
+function save(){if(!booting&&!applying)S.ts=Date.now();try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}schedulePush()}
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
@@ -252,6 +253,27 @@ function fmtP(p){
   return (p*100).toLocaleString('es-ES',{maximumFractionDigits:p<0.1?1:0})+'%';
 }
 // columns with k hits for a multiple, given hit flags per match
+const eur=n=>(+n).toLocaleString('es-ES',{style:'currency',currency:'EUR'});
+// Premio de una quiniela guardada: columnas por aciertos x euros del escrutinio.
+// Devuelve null si falta la categoría del escrutinio necesaria para calcularlo.
+function premioCalc(j){
+  if(!j.matches||j.premio==null)return null;
+  const esc=j.esc||{},sels=j.matches.map(m=>m.sel.filter(Boolean).length);
+  const cols=colsByHits(j.matches.map(m=>m.res!=null&&m.sel[m.res]),sels);
+  let tot=0;
+  for(let k=10;k<=14;k++){
+    const n=cols[k]||0;if(!n)continue;
+    const e=esc[(k===14&&j.pleno&&j.pleno.st==='h')?15:k];
+    if(e==null)return null;
+    tot+=n*e;
+  }
+  return Math.round(tot*100)/100;
+}
+function premioInfo(j){
+  if(j.premio==null)return null;
+  const c=premioCalc(j);
+  return c!=null?{v:c,calc:true}:{v:j.premio,calc:false};
+}
 function colsByHits(flags,sels){
   let poly=[1];
   sels.forEach((s,i)=>{
@@ -394,7 +416,7 @@ function histDetail(j){
   const sels=ms.map(m=>m.sel.filter(Boolean).length), bets=sels.every(x=>x>0)?sels.reduce((a,b)=>a*b,1):0;
   const cols=colsByHits(ms.map(m=>m.res!=null&&m.sel[m.res]),sels);
   const prem=[14,13,12,11,10].filter(k=>cols[k]).map(k=>`${cols[k]}×${k}`).join(', ');
-  let h=`<div class="hsum"><span>Aciertos <b>${j.hits}/${j.nres}</b></span>${bets?`<span>Apuestas <b>${bets}</b> · ${(bets*PRICE).toLocaleString('es-ES',{style:'currency',currency:'EUR'})}</span>`:''}<span>Columnas premiadas <b>${prem||'ninguna'}</b></span>${j.premio!=null?`<span>Premio <b>${(+j.premio).toLocaleString('es-ES',{style:'currency',currency:'EUR'})}</b></span>`:''}</div>`;
+  let h=`<div class="hsum"><span>Aciertos <b>${j.hits}/${j.nres}</b></span>${bets?`<span>Apuestas <b>${bets}</b> · ${(bets*PRICE).toLocaleString('es-ES',{style:'currency',currency:'EUR'})}</span>`:''}<span>Columnas premiadas <b>${prem||'ninguna'}</b></span>${(pi=>pi?`<span>Premio <b>${eur(pi.v)}</b>${pi.calc?'':' <span class="mut">(sin escrutinio completo)</span>'}</span>`:'')(premioInfo(j))}</div>`;
   h+=ms.map((m,i)=>{
     const ok=m.res!=null&&m.sel[m.res], has=m.gl!=null&&m.gv!=null;
     const tm=(m.l||m.v)?`${esc(m.l||'?')}${has?`<span class="gs">${m.gl}-${m.gv}</span>`:' – '}${esc(m.v||'?')}`:`Partido ${i+1}`;
@@ -423,6 +445,14 @@ function renderHist(){
       <div><div class="mut">10 o más</div><b>${hs.length?fmtP(hs.filter(x=>x>=10).length/hs.length):'–'}</b></div>
     </div>
     <div class="mut" style="margin-top:8px">Aciertas el ${HR.r1!=null?fmtP(HR.r1):'–'} de tus fijos (${HR.n1}) y el ${HR.r2!=null?fmtP(HR.r2):'–'} de tus dobles (${HR.n2}).</div>`;
+    if(CH){
+      const gasto=CH.reduce((a,j)=>a+(+j.coste||0),0),gana=CH.reduce((a,j)=>a+((premioInfo(j)||{v:0}).v),0),sal=gana-gasto;
+      s+=`<div class="row" style="gap:18px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)">
+        <div><div class="mut">Gastado</div><b>${eur(gasto)}</b></div>
+        <div><div class="mut">Ganado</div><b>${eur(gana)}</b></div>
+        <div><div class="mut">Saldo</div><b style="color:var(--${sal<0?'ko':'ok'})">${eur(sal)}</b></div>
+      </div>`;
+    }
     if(hs.length){
       const mn=Math.min(...hs),mx=Math.max(...hs),cnt={};hs.forEach(x=>cnt[x]=(cnt[x]||0)+1);
       const top=Math.max(...Object.values(cnt));
@@ -527,11 +557,14 @@ function plenoSt(pick,ac,gl,gv){
 async function loadCloud(){
   if(!sb||!USER){CH=null;renderHist();return}
   try{
-    const qr=await sb.from('quinielas').select('id,jornada_id,pleno_pick,pleno_acierto,apuestas,premio,jornadas(numero,fecha),quiniela_signos(posicion,signos)');
+    const qr=await sb.from('quinielas').select('id,jornada_id,pleno_pick,pleno_acierto,apuestas,coste,premio,jornadas(numero,fecha),quiniela_signos(posicion,signos)');
     if(qr.error)throw qr.error;
     const ids=[...new Set(qr.data.map(q=>q.jornada_id))];
     const pr=ids.length?await sb.from('partidos').select('jornada_id,posicion,local,visitante,goles_local,goles_visitante,signo').in('jornada_id',ids).limit(5000):{data:[]};
     if(pr.error)throw pr.error;
+    const er=ids.length?await sb.from('escrutinio').select('jornada_id,aciertos,euros').in('jornada_id',ids):{data:[]};
+    if(er.error)throw er.error;
+    const esc={};er.data.forEach(e=>{(esc[e.jornada_id]=esc[e.jornada_id]||{})[e.aciertos]=+e.euros});
     const by={};pr.data.forEach(p=>{(by[p.jornada_id]=by[p.jornada_id]||{})[p.posicion]=p});
     CH=qr.data.map(q=>{
       const P=by[q.jornada_id]||{},sg={};q.quiniela_signos.forEach(x=>sg[x.posicion]=x.signos);
@@ -539,7 +572,7 @@ async function loadCloud(){
         return{sel:['1','X','2'].map(k=>g.includes(k)),res:p&&p.signo?['1','X','2'].indexOf(p.signo):null,gl:p?p.goles_local:null,gv:p?p.goles_visitante:null,l:p?p.local:'',v:p?p.visitante:''}});
       const p15=P[15]||{};
       return{id:q.id,num:q.jornadas.numero,name:`J${q.jornadas.numero} · ${fmtFecha(q.jornadas.fecha)}`,date:q.jornadas.fecha,
-        hits:matches.filter(isHit).length,nres:matches.filter(m=>m.res!=null).length,matches,premio:+q.premio,
+        hits:matches.filter(isHit).length,nres:matches.filter(m=>m.res!=null).length,matches,premio:+q.premio,coste:+q.coste,esc:esc[q.jornada_id]||{},
         pleno:{st:plenoSt(q.pleno_pick,q.pleno_acierto,p15.goles_local,p15.goles_visitante),l:p15.local||'',v:p15.visitante||'',pick:q.pleno_pick||'',
           res:p15.goles_local!=null?`${p15.goles_local}-${p15.goles_visitante}`:''}};
     }).sort((a,b)=>a.num-b.num);
@@ -563,13 +596,33 @@ async function saveCloud(){
   const sg=await sb.from('quiniela_signos').insert(ms.map((m,i)=>({quiniela_id:q.data.id,posicion:i+1,signos:['1','X','2'].filter((_,k)=>m.sel[k])})));
   if(sg.error){await sb.from('quinielas').delete().eq('id',q.data.id);throw sg.error}
 }
+// ---------- Jornada en curso en la nube ----------
+function setSync(v){SYNC=v;renderAcc()}
+function schedulePush(){if(!sb||!USER||applying||booting||!S.ts)return;clearTimeout(pushT);pushT=setTimeout(pushDraft,1500)}
+async function pushDraft(){
+  clearTimeout(pushT);pushT=null;
+  if(!sb||!USER||!S.ts)return;
+  try{const r=await sb.from('borrador').upsert({user_id:USER.id,ts:S.ts,datos:S.cur},{onConflict:'user_id'});if(r.error)throw r.error;setSync('ok')}
+  catch(e){console.error(e);setSync('err')}
+}
+async function pullDraft(){
+  if(!sb||!USER)return;
+  try{
+    const r=await sb.from('borrador').select('ts,datos').maybeSingle();if(r.error)throw r.error;
+    const c=r.data;
+    if(c&&(!S.ts||c.ts>S.ts)){applying=true;try{S.cur=c.datos;S.ts=c.ts;renderMatches();all()}finally{applying=false}setSync('ok')}
+    else if(S.ts&&(!c||S.ts>c.ts))await pushDraft();
+    else setSync('ok');
+  }catch(e){console.error(e);setSync('err')}
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden){if(pushT)pushDraft()}else pullDraft()});
 // ---------- Cuenta (Supabase) ----------
 const SB_URL='https://jzmgotjhxuzidotduzyh.supabase.co',SB_KEY='sb_publishable_v07IPcAPz0EF4W0BSE9eLg_jhCiMRYz';
 let sb=null,USER=null;
 try{if(window.supabase)sb=window.supabase.createClient(SB_URL,SB_KEY)}catch(e){}
 function renderAcc(){
   $('acc').innerHTML=!sb?'<span class="mut">☁️ Nube no disponible</span>'
-    :USER?`<span class="mut">☁️ ${esc(USER.email||'')}</span><button class="btn" data-acc="out">Salir</button>`
+    :USER?`<span class="mut">☁️ ${esc(USER.email||'')}${SYNC==='ok'?' · ✓ sincronizado':SYNC==='err'?' · ⚠️ sin sincronizar':''}</span><button class="btn" data-acc="out">Salir</button>`
     :'<span class="mut">☁️ Sin sesión</span><button class="btn pri" data-acc="in">Entrar</button>';
 }
 const authErr=m=>/invalid login/i.test(m)?'Email o contraseña incorrectos':/not confirmed/i.test(m)?'Falta confirmar el email (mira tu correo)':/already registered/i.test(m)?'Ese email ya tiene cuenta':/password/i.test(m)?'La contraseña debe tener al menos 6 caracteres':/rate|too many/i.test(m)?'Demasiados intentos, espera un poco':'No se pudo completar: '+m;
@@ -593,13 +646,13 @@ if(sb){
   $('aUp').onclick=()=>doAuth(true);
   $('aCancel').onclick=closeAuth;
   let lastUid=null;
-  const onUser=ses=>{USER=ses?ses.user:null;renderAcc();const u=USER?USER.id:null;if(u!==lastUid){lastUid=u;loadCloud()}};
+  const onUser=ses=>{USER=ses?ses.user:null;renderAcc();const u=USER?USER.id:null;if(u!==lastUid){lastUid=u;loadCloud();pullDraft()}};
   sb.auth.onAuthStateChange((_ev,ses)=>onUser(ses));
   sb.auth.getSession().then(({data})=>onUser(data.session))
 }
 renderAcc();
 
-renderMatches();all();
+renderMatches();all();booting=false;
 </script>
 </body>
 </html>

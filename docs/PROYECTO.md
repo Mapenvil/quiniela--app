@@ -1,6 +1,6 @@
 # Mi Quiniela — Documento maestro del proyecto
 
-> Última actualización: 15 de diciembre de 2026
+> Última actualización: 16 de diciembre de 2026
 > Mantener este documento al día cada vez que se tome una decisión o se termine una fase.
 
 ---
@@ -43,12 +43,13 @@ Mi_Quiniela/
 ├── docs/
 │   └── PROYECTO.md   ← este documento
 └── supabase/
-    └── schema.sql    ← tablas y políticas de seguridad
+    ├── schema.sql    ← tablas y políticas de seguridad
+    └── borrador.sql  ← tabla de la jornada en curso sincronizada
 ```
 
 - **Dependencias:** solo `supabase-js` v2, cargado por CDN (jsdelivr).
 - **Sin sesión:** los datos se guardan en el `localStorage` del navegador (clave `quiniela-casera-v3`), como siempre. Copia de seguridad con *Copiar datos* / *Importar* (JSON); importar **sustituye** todo.
-- **Con sesión:** el historial se lee de Supabase y «Cerrar jornada y guardar» escribe en la nube. La jornada en curso (la que se está rellenando) sigue en el navegador.
+- **Con sesión:** el historial se lee de Supabase y «Cerrar jornada y guardar» escribe en la nube. La jornada en curso (la que se está rellenando) se sincroniza entre dispositivos como borrador: se sube ~1,5 s después de cada cambio y se compara la fecha de última edición al entrar y al volver a la pestaña (gana la más reciente).
 - **Precio apuesta:** 0,75 €.
 
 ---
@@ -74,6 +75,8 @@ Mi_Quiniela/
 - Estadísticas: jornadas, media, mejor, % de 10+, acierto en fijos y dobles, distribución de aciertos.
 - Cada jornada se despliega: partido a partido con marcador, tus signos (azul), lo que salió (recuadro), ✅/❌, pleno, columnas premiadas y premio cobrado.
 - Con sesión se carga de Supabase; «Borrar» elimina tu quiniela de la nube.
+- **Premio automático:** se calcula con tus signos y el escrutinio de la jornada (columnas con 10 a 14 aciertos × euros de cada categoría; 14 + pleno acertado cuenta como categoría 15). Si falta la categoría necesaria en el escrutinio, se muestra el premio guardado con el aviso «sin escrutinio completo».
+- **Balance:** gastado, ganado y saldo acumulados arriba del historial.
 
 **Jornadas registradas** (aciertos = mejor columna; todas están ya en Supabase)
 | Jornada | Fecha | Aciertos | Premio | Gasto |
@@ -114,6 +117,7 @@ API-Football ──► Supabase (BD + servidor) ──► App (web ahora, móvil
 | `escrutinio` | acertantes y euros por categoría (10 a 15 aciertos) | lectura pública; carga manual por SQL |
 | `quinielas` | de cada usuario: jornada, apuestas, coste, pleno jugado, pleno acertado, premio | solo su dueño (RLS) |
 | `quiniela_signos` | signos jugados en cada partido (1 a 3) | solo su dueño (RLS) |
+| `borrador` | jornada en curso de cada usuario (JSON) y fecha de última edición | solo su dueño (RLS) |
 
 **Seguridad:** RLS activado en todas las tablas. Los datos oficiales son de lectura pública. Las quinielas solo las ve y modifica su dueño. La escritura de jornadas/partidos desde la app está limitada a la cuenta del dueño mientras no exista el proceso automático (Fases 2 y 3); entonces esa política se retira y escribirá solo el servidor.
 
@@ -136,8 +140,8 @@ Descartado: Flashscore (no tiene API pública y el scraping incumple sus condici
   - [x] Proyecto Supabase y tablas con seguridad
   - [x] Login con email y contraseña
   - [x] Historial migrado a la nube (J18, J20, J23–J26) y guardado de jornadas nuevas
-  - [ ] Editar el premio cobrado de una jornada desde la app
-  - [ ] Jornada en curso guardada también en la nube (hoy sigue en el navegador)
+  - [x] Premio de cada jornada calculado solo con el escrutinio, y balance gastado/ganado/saldo
+  - [x] Jornada en curso sincronizada entre dispositivos (tabla `borrador`)
   - [ ] Cerrar el registro de nuevos usuarios mientras la app sea personal
 - [ ] **Fase 1.5 — Rediseño visual (look and feel):** con el plugin frontend-design, antes de abrir la app al público
 - [ ] **Fase 2 — Directo automático:** proceso que consulta API-Football y la app actualizándose sola
@@ -149,10 +153,11 @@ Descartado: Flashscore (no tiene API pública y el scraping incumple sus condici
 
 ## 7. Pendiente por parte de Manuel
 
-1. **Desactivar el registro público** en Supabase (Authentication → Sign In / Providers → *Allow new users to sign up*) mientras la app sea personal.
-2. **API-Football:** crear cuenta gratuita. La clave **no** se comparte en el chat: se guardará como secreto en Supabase.
-3. **Estilo del rediseño:** decidir el look and feel (oscuro tipo app de deporte en directo, limpio y minimalista, o una app de referencia).
-4. Opcional: confirmar el premio de J23 en el escrutinio (línea de 10 aciertos).
+1. **Ejecutar `supabase/borrador.sql`** en el SQL Editor de Supabase (una vez) para activar la sincronización de la jornada en curso.
+2. **Desactivar el registro público** en Supabase (Authentication → Sign In / Providers → *Allow new users to sign up*) mientras la app sea personal.
+3. **API-Football:** crear cuenta gratuita. La clave **no** se comparte en el chat: se guardará como secreto en Supabase.
+4. **Estilo del rediseño:** decidir el look and feel (oscuro tipo app de deporte en directo, limpio y minimalista, o una app de referencia).
+5. Opcional: confirmar el premio de J23 en el escrutinio (línea de 10 aciertos).
 
 ---
 
@@ -167,3 +172,5 @@ Descartado: Flashscore (no tiene API pública y el scraping incumple sus condici
 - 2026-12-15: Supabase montado (región Frankfurt, plan Free): tablas, RLS, login con email y contraseña, historial leído y guardado en la nube. Datos oficiales de jornada compartidos y de solo lectura; quinielas privadas por usuario.
 - 2026-12-15: el diseño nuevo se deja para después del login y la nube. Los archivos SQL con datos personales (quinielas, email) no se suben al repo público; solo `supabase/schema.sql`.
 - 2026-12-15: GitHub conectado a Claude (app de Claude instalada solo en `quiniela--app`).
+- 2026-12-16: el premio no se edita a mano: se calcula con el escrutinio. Hay que cargar el escrutinio de cada jornada (hoy por SQL desde capturas; a futuro automático). Faltan escrutinios de J18 y J20 y las líneas de 10 y 11 aciertos de J23.
+- 2026-12-16: la jornada en curso se guarda como borrador JSON por usuario (no en las tablas oficiales), porque lleva datos propios (cuotas, signos, estados). Gana la edición más reciente.
