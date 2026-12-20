@@ -15,7 +15,9 @@ const OFF = new Set(["PST", "CANC", "ABD", "SUSP", "AWD", "WO"]);
 
 const madrid = (d: Date) => d.toLocaleDateString("sv-SE", { timeZone: "Europe/Madrid" });
 
+let gastadas = 0; // consultas hechas en esta ejecución (cuentan aunque fallen)
 async function api(path: string) {
+  gastadas++;
   const r = await fetch(API + path, { headers: { "x-apisports-key": KEY } });
   if (!r.ok) throw new Error(`API ${r.status}`);
   const j = await r.json();
@@ -43,20 +45,25 @@ Deno.serve(async () => {
   const ahora = new Date();
   const hoy = madrid(ahora);
   const { data: meta } = await sb.from("directo_meta").select("*").eq("id", 1).single();
-  let llamadas = meta?.dia === hoy ? meta.llamadas : 0;
+  gastadas = 0;
+  const base = meta?.dia === hoy ? meta.llamadas : 0;
+  let llamadas = base;
   let ultima = meta?.ultima ? new Date(meta.ultima) : null;
   const log: string[] = [];
+  // Tras un error se espera 30 min antes de volver a intentarlo (antes reintentaba cada minuto y agotaba el plan)
+  const errorReciente = meta?.error_en && +ahora - +new Date(meta.error_en) < 30 * 60e3;
+  if (errorReciente) return res({ ok: true, accion: "pausa tras error", error: meta.error, llamadas, log });
 
   try {
     // 1) Una vez al día: calendario de hoy y mañana (solo España)
-    if (meta?.dia !== hoy && llamadas + 2 <= DAILY_MAX) {
+    if (meta?.calendario !== hoy && llamadas + 2 <= DAILY_MAX) {
       for (const d of [hoy, madrid(new Date(+ahora + 864e5))]) {
         const fx = (await api(`/fixtures?date=${d}&timezone=Europe/Madrid`)).filter((f) => f.league.country === "Spain");
-        llamadas++;
+        llamadas = base + gastadas;
         if (fx.length) await sb.from("directo").upsert(fx.map(fila), { onConflict: "id" });
         log.push(`calendario ${d}: ${fx.length}`);
       }
-      await sb.from("directo_meta").update({ dia: hoy, llamadas }).eq("id", 1);
+      await sb.from("directo_meta").update({ dia: hoy, llamadas, calendario: hoy, error: null, error_en: null }).eq("id", 1);
     }
 
     // 2) Partidos que deberían estar en juego ahora
@@ -69,13 +76,18 @@ Deno.serve(async () => {
     if (llamadas + 1 > DAILY_MAX) return res({ ok: true, accion: "tope diario", llamadas, log });
 
     const fx = await api(`/fixtures?ids=${vivos.map((v) => v.id).join("-")}&timezone=Europe/Madrid`);
-    llamadas++;
+    llamadas = base + gastadas;
     if (fx.length) await sb.from("directo").upsert(fx.map(fila), { onConflict: "id" });
     await sb.from("directo_meta").update({ dia: hoy, llamadas, ultima: ahora.toISOString() }).eq("id", 1);
     log.push(`actualizados ${fx.length}`);
     return res({ ok: true, accion: "actualizado", llamadas, log });
   } catch (e) {
-    return res({ ok: false, error: String(e), llamadas, log }, 500);
+    // Guardar siempre el gasto y el error, para no repetir la consulta fallida cada minuto
+    llamadas = base + gastadas;
+    const msg = String(e);
+    if (/request limit/i.test(msg)) llamadas = Math.max(llamadas, DAILY_MAX); // plan agotado: nada más hoy
+    await sb.from("directo_meta").update({ dia: hoy, llamadas, ultima: ahora.toISOString(), error: msg.slice(0, 500), error_en: ahora.toISOString() }).eq("id", 1);
+    return res({ ok: false, error: msg, llamadas, log }, 500);
   }
 });
 

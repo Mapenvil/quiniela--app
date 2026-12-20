@@ -45,3 +45,8 @@ select cron.schedule(
        body    := '{}'::jsonb
      ) $$
 );
+
+-- 2026-12-20: control de errores (evita reintentar cada minuto y agotar el plan)
+alter table public.directo_meta add column if not exists calendario date;
+alter table public.directo_meta add column if not exists error text;
+alter table public.directo_meta add column if not exists error_en timestamptz;
