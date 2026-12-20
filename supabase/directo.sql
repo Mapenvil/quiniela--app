@@ -40,7 +40,7 @@ select cron.schedule(
   'directo-cada-minuto',
   '* * * * *',
   $$ select net.http_post(
-       url     := 'https://jzmgotjhxuzidotduzyh.supabase.co/functions/v1/directo',
+       url     := 'https://jzmgotjhxuzidotduzyh.supabase.co/functions/v1/swift-endpoint',
        headers := '{"Content-Type":"application/json"}'::jsonb,
        body    := '{}'::jsonb
      ) $$

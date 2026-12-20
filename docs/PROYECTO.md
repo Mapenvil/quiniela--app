@@ -1,6 +1,6 @@
 # Mi Quiniela — Documento maestro del proyecto
 
-> Última actualización: 16 de diciembre de 2026
+> Última actualización: 20 de diciembre de 2026
 > Mantener este documento al día cada vez que se tome una decisión o se termine una fase.
 
 ---
@@ -30,6 +30,10 @@ Claude tiene GitHub conectado con permiso de escritura solo sobre `quiniela--app
 
 **Versión antigua:** la de claude.ai (`claude.ai/artifact/...`) está abandonada. Solo se usa la de GitHub Pages.
 
+**Desde qué ordenador:** Manuel trabaja con Claude desde el ordenador del trabajo o desde el personal (a veces bloquean Claude en el del trabajo unos días). Desde el personal no hace falta carpeta local: Claude edita el repo directamente. Si se edita en local, hacer antes *Pull*. Claude no llega a Supabase desde su espacio en la nube (dominio no permitido): SQL, secretos y deploys de funciones los hace Manuel en el panel.
+
+**Función del directo en Supabase:** se llama **`swift-endpoint`** (nombre que puso Supabase al crearla desde el editor), no `directo`. El código está en `supabase/functions/directo/index.ts`; para desplegar: Edge Functions → swift-endpoint → Code → pegar → Deploy → Deploy updates. El temporizador `directo-cada-minuto` llama a `.../functions/v1/swift-endpoint`.
+
 **Supabase:** la *Project URL* y la clave *publishable* están en `index.html` (son públicas por diseño; la seguridad la dan las políticas RLS). La clave *secret*, la contraseña de la base de datos y la clave de API-Football **nunca** se comparten ni se suben al repo.
 
 ---
@@ -46,7 +50,7 @@ Mi_Quiniela/
     ├── schema.sql    ← tablas y políticas de seguridad
     ├── borrador.sql  ← tabla de la jornada en curso sincronizada
     ├── directo.sql   ← tabla del directo, control de consumo y temporizador
-    └── functions/directo/index.ts  ← función que consulta API-Football
+    └── functions/directo/index.ts  ← función que consulta API-Football (desplegada como swift-endpoint)
 ```
 
 - **Dependencias:** solo `supabase-js` v2, cargado por CDN (jsdelivr).
@@ -92,9 +96,12 @@ Mi_Quiniela/
 
 **Balance acumulado:** gastado 72 € · ganado 4,79 € · saldo −67,21 €.
 
+**Jornada en curso: J27 (20 dic 2026)** — cargada como borrador (importada desde el resguardo). 18 apuestas (2 triples: Valencia-Espanyol y Burgos-Girona; 1 doble: Sabadell-Las Palmas 1X) = 13,50 €. Pleno: Athletic-Betis 1-1. Marcadores a mano (el directo automático está parado). Sin cuotas ni horarios. Al acabar: «Cerrar jornada y guardar» y cargar su escrutinio.
+
 **Notas del historial**
 - J22 (15 nov) no está registrada: no hay resguardo. Se deja así.
-- Desde J23 las quinielas son de 12 apuestas (1 triple + 2 dobles) y 9 €, con pleno al 15.
+- Desde J23 las quinielas son de 12 apuestas (1 triple + 2 dobles) y 9 €, con pleno al 15. La J27 es de 18 apuestas y 13,50 €.
+- Las jornadas cargadas por SQL no vacían el borrador: si al abrir sale una jornada vieja a medias, comprobar que está en el historial y pulsar «Nueva jornada» (dos veces). **No** pulsar «Cerrar jornada y guardar» con una jornada ya guardada (se duplicaría).
 - Faltan los escrutinios de J18 y J20, y los marcadores de algunos partidos (J20 10-14, J24 1-3, J25 1-4, J26 1-9): solo se conoce el signo.
 
 ---
@@ -146,18 +153,27 @@ Descartado: Flashscore (no tiene API pública y el scraping incumple sus condici
   - [x] Jornada en curso sincronizada entre dispositivos (tabla `borrador`)
   - [x] Registro de nuevos usuarios cerrado mientras la app sea personal (reabrir en el lanzamiento)
 - [x] **Fase 1.5 — Rediseño visual (16 dic 2026):** estilo limpio y minimalista, azul y gris con bordes; tema claro/oscuro automático según el móvil; tipografía Geist; el número de aciertos como protagonista y una franja de 14 barras con el estado de cada partido. Funcionalidad intacta.
-- [ ] **Fase 2 — Directo automático:** proceso que consulta API-Football y la app actualizándose sola
+- [ ] **Fase 2 — Directo automático:** proceso que consulta API-Football y la app actualizándose sola. Código hecho y clave puesta, pero **falló el 20 dic** (ver decisiones) y el temporizador está **parado** hasta verificarlo.
 - [ ] **Fase 3 — Jornada automática:** cada semana se cargan partidos, horarios, probabilidades y % LAE, y se cierran resultados
 - [ ] **Fase 4 — Mejoras de usuario:** balance gastado/ganado, dónde fallas, comparar contra el favorito, signos sobreapostados, optimizador por presupuesto, pegar el resguardo
 - [ ] **Fase 5 — Lanzamiento:** dominio propio, app móvil en tiendas, planes de pago, revisión legal de datos
 
 ---
 
-## 7. Pendiente por parte de Manuel
+## 7. Próximos pasos
 
-1. **API-Football:** crear cuenta gratuita. La clave **no** se comparte en el chat: se guardará como secreto en Supabase.
-2. Opcional: confirmar el premio de J23 en el escrutinio (línea de 10 aciertos).
-3. Opcional: escrutinios de J18 y J20.
+**Prioridad absoluta (21 dic 2026):**
+1. **Arreglar el directo automático.** Con el plan de API-Football ya renovado (01:00 hora española):
+   - En Supabase → Edge Functions → swift-endpoint → **Test** → *Send request*. Si responde `"accion":"pausa tras error"`, `"nada que seguir"` o `"esperando"`, está el código nuevo; si vuelve a llamar a la API con `"log":[]`, el código desplegado no es el del repo → volver a desplegar y comprobar la hora del despliegue en Overview.
+   - Si hace falta, `notify pgrst, 'reload schema';` (columnas nuevas de `directo_meta`).
+   - Borrar la marca manual del 20 dic: `update directo_meta set error = null, error_en = null where id = 1;`
+   - Reactivar el temporizador: `select cron.alter_job((select jobid from cron.job where jobname = 'directo-cada-minuto'), active := true);`
+   - Tras el primer intento, revisar `directo_meta.error` y la tabla `directo`. Comprobar que el plan gratis da datos de la temporada actual (posible causa del primer error).
+2. **Diseño:** seguir con el diseño de la app (concretar qué cambiar).
+
+**Opcional:**
+- Confirmar el premio de J23 en el escrutinio (línea de 10 aciertos).
+- Escrutinios de J18 y J20.
 
 ---
 
@@ -176,3 +192,5 @@ Descartado: Flashscore (no tiene API pública y el scraping incumple sus condici
 - 2026-12-16: la jornada en curso se guarda como borrador JSON por usuario (no en las tablas oficiales), porque lleva datos propios (cuotas, signos, estados). Gana la edición más reciente.
 - 2026-12-16: rediseño visual (Fase 1.5): azul eléctrico y gris, bordes finos, claro/oscuro automático, número de aciertos grande y franja de 14 barras con el estado de cada partido.
 - 2026-12-16: directo automático (Fase 2): función `directo` en Supabase + temporizador cada minuto; consulta API-Football solo con partidos en juego (intervalo ~5,5 min y tope 95/día por el plan gratis) y guarda en la tabla `directo`. La app la lee cada 45 s y enlaza por nombre de equipo (los no enlazados siguen manuales). El pleno al 15 también se enlaza por equipos: muestra el marcador y, al acabar, se marca acertado/fallado comparando con tu pronóstico (0, 1, 2 o M). Clave en el secreto `APIFOOTBALL_KEY`.
+- 2026-12-20: **fallo del directo.** La función, al fallar una consulta, no la contaba ni guardaba nada y reintentaba cada minuto: agotó las 100 consultas diarias de API-Football (la tabla `directo` quedó vacía y la app mostraba «aún no hay partidos cargados»). Arreglo en el repo (commit 7cac1e4): las consultas cuentan aunque fallen, tras un error espera 30 min, y con el plan agotado no reintenta hasta el día siguiente. Columnas nuevas en `directo_meta`: `calendario`, `error`, `error_en`. El despliegue del código nuevo en `swift-endpoint` no se pudo confirmar ese día; el temporizador se dejó **parado** y `directo_meta` marcada a mano como agotada (95 llamadas).
+- 2026-12-20: para diagnosticar, consultar en el SQL Editor `directo_meta`, el número de filas de `directo`, `cron.job` y las últimas respuestas en `net._http_response`.
